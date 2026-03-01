@@ -11,6 +11,7 @@ if (!boardElement) {
 let draggedPiece = null;
 let sourceSquare = null;
 let playerRole = null;
+let selectedSquare = null;
 
 const playerTitleElement = document.getElementById("playerTitle");
 
@@ -54,6 +55,47 @@ const renderBoard = () => {
                     sourceSquare = null;
                 });
 
+                // Mobile touch support - click/tap to select, click/tap again to move
+                pieceElement.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    if (!pieceElement.draggable) return;
+                    
+                    // If this piece is already selected, deselect it
+                    if (selectedSquare && 
+                        selectedSquare.row === rowIndex && 
+                        selectedSquare.col === colIndex) {
+                        clearSelection();
+                        return;
+                    }
+                    
+                    // Select this piece and show valid moves
+                    clearSelection();
+                    selectedSquare = { row: rowIndex, col: colIndex };
+                    squareElement.classList.add("selected");
+                    highlightValidMoves(rowIndex, colIndex);
+                });
+
+                // Touch event for mobile devices
+                pieceElement.addEventListener("touchend", (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (!pieceElement.draggable) return;
+                    
+                    // If this piece is already selected, deselect it
+                    if (selectedSquare && 
+                        selectedSquare.row === rowIndex && 
+                        selectedSquare.col === colIndex) {
+                        clearSelection();
+                        return;
+                    }
+                    
+                    // Select this piece and show valid moves
+                    clearSelection();
+                    selectedSquare = { row: rowIndex, col: colIndex };
+                    squareElement.classList.add("selected");
+                    highlightValidMoves(rowIndex, colIndex);
+                });
+
                 squareElement.appendChild(pieceElement);
             }
 
@@ -71,6 +113,32 @@ const renderBoard = () => {
                 };
 
                 handleMove(sourceSquare, targetSquare);
+            });
+
+            // Click handler for moving to an empty square or capturing
+            squareElement.addEventListener("click", () => {
+                if (selectedSquare) {
+                    const targetSquare = {
+                        row: parseInt(squareElement.dataset.row),
+                        col: parseInt(squareElement.dataset.col)
+                    };
+                    handleMove(selectedSquare, targetSquare);
+                    clearSelection();
+                }
+            });
+
+            // Touch handler for mobile
+            squareElement.addEventListener("touchend", (e) => {
+                if (selectedSquare) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const targetSquare = {
+                        row: parseInt(squareElement.dataset.row),
+                        col: parseInt(squareElement.dataset.col)
+                    };
+                    handleMove(selectedSquare, targetSquare);
+                    clearSelection();
+                }
             });
 
             boardElement.appendChild(squareElement);
@@ -96,6 +164,39 @@ const handleMove = (source, target) => {
     };
 
     socket.emit("move", move);
+};
+
+const clearSelection = () => {
+    selectedSquare = null;
+    const allSquares = document.querySelectorAll(".square");
+    allSquares.forEach(sq => {
+        sq.classList.remove("selected");
+        sq.classList.remove("highlight");
+        sq.classList.remove("valid-move");
+        sq.classList.remove("valid-capture");
+    });
+};
+
+const highlightValidMoves = (rowIndex, colIndex) => {
+    const from = `${String.fromCharCode(97 + colIndex)}${8 - rowIndex}`;
+    const moves = chess.moves({ square: from, verbose: true });
+    
+    moves.forEach(move => {
+        const toCol = move.to.charCodeAt(0) - 97;
+        const toRow = 8 - parseInt(move.to[1]);
+        
+        const targetSquare = document.querySelector(
+            `.square[data-row="${toRow}"][data-col="${toCol}"]`
+        );
+        
+        if (targetSquare) {
+            if (move.captured) {
+                targetSquare.classList.add("valid-capture");
+            } else {
+                targetSquare.classList.add("valid-move");
+            }
+        }
+    });
 };
 
 const getPieceUnicode = (piece) => {
@@ -150,6 +251,7 @@ socket.on("spectatorRole", () => {
 
 socket.on("boardState", (fen) => {
     chess.load(fen);
+    clearSelection();
     renderBoard();
 });
 
