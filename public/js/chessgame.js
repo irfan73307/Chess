@@ -57,8 +57,9 @@ const renderBoard = () => {
 
                 // Mobile touch support - click/tap to select, click/tap again to move
                 pieceElement.addEventListener("click", (e) => {
-                    e.stopPropagation();
                     if (!pieceElement.draggable) return;
+                    
+                    e.stopPropagation();
                     
                     // If this piece is already selected, deselect it
                     if (selectedSquare && 
@@ -77,9 +78,10 @@ const renderBoard = () => {
 
                 // Touch event for mobile devices
                 pieceElement.addEventListener("touchend", (e) => {
+                    if (!pieceElement.draggable) return;
+                    
                     e.preventDefault();
                     e.stopPropagation();
-                    if (!pieceElement.draggable) return;
                     
                     // If this piece is already selected, deselect it
                     if (selectedSquare && 
